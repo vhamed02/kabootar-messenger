@@ -1,0 +1,51 @@
+# Kabootar — Apache .htaccess
+Options -Indexes
+
+# Route all requests to index.php (SPA)
+RewriteEngine On
+RewriteBase /
+
+# ── Pass Authorization header through (cPanel / shared hosting strips it) ──
+# This is critical for mobile browsers and PWA mode
+RewriteCond %{HTTP:Authorization} .
+RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
+
+# Don't rewrite API, upload, install, polling, or server_manager endpoints (MUST BE FIRST)
+RewriteRule ^(api|upload|install|polling|server_manager)\.php$ - [L]
+
+# WebSocket proxy - route /ws to localhost:8080
+RewriteCond %{HTTP:Upgrade} =websocket [NC]
+RewriteRule ^ws$ ws://127.0.0.1:8080 [P,L]
+
+# Don't rewrite real files/dirs
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+
+# Everything else → index.php (SPA catch-all)
+RewriteRule ^ index.php [L]
+
+# Security headers
+<IfModule mod_headers.c>
+    Header set X-Content-Type-Options "nosniff"
+    Header set X-Frame-Options "SAMEORIGIN"
+    Header set X-XSS-Protection "1; mode=block"
+</IfModule>
+
+# PHP settings (override if allowed by host)
+<IfModule mod_php.c>
+    php_value upload_max_filesize 16M
+    php_value post_max_size 18M
+    php_value max_execution_time 300
+    php_value memory_limit 256M
+</IfModule>
+
+# Cache static assets
+<IfModule mod_expires.c>
+    ExpiresActive On
+    ExpiresByType text/css               "access plus 1 month"
+    ExpiresByType application/javascript "access plus 1 month"
+    ExpiresByType image/jpeg             "access plus 1 month"
+    ExpiresByType image/png              "access plus 1 month"
+    ExpiresByType image/gif              "access plus 1 month"
+    ExpiresByType image/webp             "access plus 1 month"
+</IfModule>
